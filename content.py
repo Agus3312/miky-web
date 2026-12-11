@@ -44,10 +44,10 @@ VALORAN = [
 ]
 
 TRABAJOS = [
-    ("interior-1", 640, 480, "Living pintado, con revestimiento de madera verde"),
+    ("interior-1", 560, 420, "Living pintado, con revestimiento de madera verde"),
     ("interior-2", 480, 640, "Dormitorio pintado, con revestimiento de madera verde"),
-    ("frente-1", 480, 640, "Frente de casa pintado en gris"),
-    ("frente-2", 480, 640, "Frente de casa en barrio cerrado"),
+    ("frente-1", 420, 560, "Frente de casa pintado en gris"),
+    ("frente-2", 420, 560, "Frente de casa en barrio cerrado"),
     ("pileta-noche", 420, 560, "Pileta terminada, con borde y luces"),
     ("salon-pintado", 560, 420, "Salón pintado, listo para entregar"),
     ("frente-despues", 560, 420, "Frente revocado y pintado, con ventana nueva"),

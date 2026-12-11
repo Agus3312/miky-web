@@ -134,7 +134,8 @@ def head(title, desc, slug, schema):
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href="/"><img class="logo" src="/logo.png" width="90" height="60" alt="Blockedilix, Miqueas Block: electricidad, plomería, pintura y albañilería"></a>
-    <nav class="nav" aria-label="Principal">
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-principal"><span class="menu-ico" aria-hidden="true"></span><span class="menu-txt">Menú</span></button>
+    <nav class="nav" id="nav-principal" aria-label="Principal">
       <a href="/#servicios">Servicios</a><a href="/#trabajos">Trabajos</a><a href="/#zonas">Zonas</a><a href="/#preguntas">Preguntas</a><a href="/#contacto">Contacto</a>
     </nav>
     <a class="btn btn-wa btn-sm" href="{WA_DEFAULT}" rel="noopener">{WA_ICON}<span>WhatsApp</span></a>
@@ -152,7 +153,7 @@ def foot():
     <div>
       <p class="brand brand-foot"><span>Blockedilix</span></p>
       <p>{C.NAME} y su papá, {C.PAPA}: electricidad, plomería, pintura, albañilería y herrería.<br>Desde {C.BASE_TOWN}, Escobar.</p>
-      <p>Miqueas: <a href="{WA_DEFAULT}" rel="noopener">WhatsApp {C.PHONE_SHOW}</a><br>{C.PAPA} (papá): <a href="https://wa.me/{C.PAPA_WA}" rel="noopener">WhatsApp {C.PAPA_SHOW}</a></p>
+      <p>Miqueas: <a class="nowrap" href="{WA_DEFAULT}" rel="noopener">WhatsApp {C.PHONE_SHOW}</a><br>{C.PAPA} (papá): <a class="nowrap" href="https://wa.me/{C.PAPA_WA}" rel="noopener">WhatsApp {C.PAPA_SHOW}</a></p>
     </div>
     <div><p class="foot-h">Servicios</p><ul>{serv}</ul></div>
     <div><p class="foot-h">Zonas</p><ul><li><a href="/">Belén de Escobar y Loma Verde</a></li><li><a href="/zonas/garin-maschwitz/">Garín e Ingeniero Maschwitz</a></li><li><a href="/#zonas">Matheu, Maquinista Savio y alrededores</a></li></ul></div>
@@ -202,7 +203,7 @@ def contact(service=""):
     <p>Contanos qué necesitás y, si podés, mandá fotos o un video del lugar. Con eso te pasamos el precio o coordinamos para verlo.</p>
     <p class="contact-direct"><a class="btn btn-wa" href="{WA_DEFAULT}" rel="noopener">{WA_ICON}<span>Escribir por WhatsApp</span></a>
     <a class="btn btn-line" href="tel:{C.PHONE_E164}">Llamar al {C.PHONE_SHOW}</a></p>
-    <p class="otro">También podés escribirle a {C.PAPA}, el papá de Miqueas: <a href="https://wa.me/{C.PAPA_WA}?text={quote('Hola Marcos, vi la web y quiero pedir un presupuesto.')}" rel="noopener">WhatsApp {C.PAPA_SHOW}</a></p>
+    <p class="otro">También podés escribirle a {C.PAPA}, el papá de Miqueas: <a href="https://wa.me/{C.PAPA_WA}?text={quote('Hola Marcos, vi la web y quiero pedir un presupuesto.')}" rel="noopener" class="nowrap">WhatsApp {C.PAPA_SHOW}</a></p>
   </div>
   <form class="form" id="wa-form" action="https://wa.me/{C.WA}" method="get"{sel}><input type="hidden" name="text" value="Hola Miqueas, vi tu web y quiero pedir un presupuesto.">
     <label>Tu nombre<input name="nombre" autocomplete="given-name" required></label>
@@ -308,7 +309,7 @@ def page_home():
 
 def page_service(slug, P, is_zone=False):
     trail = [("Inicio", ""), (P["short"], slug)]
-    schema = [crumbs_schema(trail), faq_schema(P["faqs"])]
+    schema = [business_schema(), crumbs_schema(trail), faq_schema(P["faqs"])]
     if not is_zone:
         schema.append({"@type": "Service", "name": f'{P["service"]} en Escobar', "serviceType": P["service"],
                        "url": url(slug), "description": P["desc"], "provider": {"@id": f"{C.BASE_URL}/#negocio"},

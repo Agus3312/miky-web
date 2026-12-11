@@ -30,13 +30,14 @@
   g.to(bar, {scaleX: 1, ease: 'none', scrollTrigger: {start: 0, end: 'max', scrub: 0.3}});
 
   // Hero: la pared se levanta bloque por bloque
+  // El título y el texto se ven desde el primer momento (LCP); solo se deslizan
   var heroTxt = g.utils.toArray('.hero h1, .hero .lead, .hero .cta-row');
   var blks = g.utils.toArray('.wall .blk');
-  g.set(heroTxt, {y: 24, autoAlpha: 0});
+  g.set(heroTxt, {y: 24});
   if (blks.length) g.set(blks, {y: -60, autoAlpha: 0});
   root.classList.remove('fx-wait');
   var tl = g.timeline({delay: 0.15});
-  tl.to(heroTxt, {y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.1, ease: 'power3.out'});
+  tl.to(heroTxt, {y: 0, duration: 0.7, stagger: 0.1, ease: 'power3.out'});
   if (blks.length) tl.to(blks, {y: 0, autoAlpha: 1, duration: 0.55, stagger: {each: 0.07, from: 'start'}, ease: 'back.out(1.6)'}, '-=0.3');
 
   // Cada sección se "coloca" al entrar en pantalla
@@ -67,7 +68,7 @@
     sec.classList.add('is-h');
     var dist = function(){ return track.scrollWidth - sec.querySelector('.wrap').clientWidth; };
     var tw = g.to(track, {x: function(){ return -dist(); }, ease: 'none',
-      scrollTrigger: {trigger: sec, pin: true, start: 'top top+=70', end: function(){ return '+=' + dist(); }, scrub: 0.6, invalidateOnRefresh: true}});
+      scrollTrigger: {trigger: sec, pin: true, pinType: 'transform', anticipatePin: 1, start: 'top top+=70', end: function(){ return '+=' + dist(); }, scrub: 0.6, invalidateOnRefresh: true}});
     g.utils.toArray(track.children).forEach(function(li){
       g.from(li.querySelector('strong'), {y: 40, opacity: 0, scrollTrigger: {trigger: li, containerAnimation: tw, start: 'left 75%', toggleActions: 'play none none reverse'}});
     });
