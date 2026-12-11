@@ -1,11 +1,30 @@
 # -*- coding: utf-8 -*-
-"""Genera el sitio estático en dist/. Uso: python3 build.py"""
-import json, os, shutil, html, datetime
+"""Genera el sitio estático en dist/. Uso: npm install && python3 build.py (o run.py)"""
+import json, os, re, shutil, html, datetime
 from urllib.parse import quote
 import content as C, hashlib, img
 
-OUT = os.path.join(os.path.dirname(__file__), "dist")
+# Galerías por rubro (galerias.py usa C.TRABAJOS)
+_g = {"C": C}
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "galerias.py"), encoding="utf-8").read(), _g)
+C.GALERIAS = _g["GALERIAS"]
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(ROOT, "dist")
+ASSET_V = {}  # hashes de los archivos ya generados en dist/assets
 TODAY = datetime.date.today().isoformat()
+
+def _lastmod():
+    """Fecha del último commit (no la del build), para que el sitemap no cambie en cada deploy."""
+    try:
+        import subprocess
+        d = subprocess.run(["git", "log", "-1", "--format=%cs"], cwd=os.path.dirname(os.path.abspath(__file__)),
+                           capture_output=True, text=True, timeout=5).stdout.strip()
+        return d or TODAY
+    except Exception:
+        return TODAY
+
+LASTMOD = _lastmod()
 e = html.escape
 
 def wa_link(text):
@@ -25,7 +44,10 @@ WA_SPRITE = '<svg width="0" height="0" style="position:absolute" aria-hidden="tr
 WA_ICON = '<svg class="ico" aria-hidden="true" focusable="false"><use href="#wa"/></svg>'
 
 def ver(f):
-    return hashlib.md5(open(os.path.join(os.path.dirname(__file__), "static", "assets", f), "rb").read()).hexdigest()[:8]
+    """Hash del archivo tal como se publica (dist/assets/...), para romper la caché cuando cambia."""
+    if f not in ASSET_V:
+        ASSET_V[f] = hashlib.md5(open(os.path.join(OUT, "assets", f), "rb").read()).hexdigest()[:8]
+    return ASSET_V[f]
 
 def url(slug):
     return f"{C.BASE_URL}/" + (f"{slug}/" if slug else "")
@@ -68,9 +90,13 @@ def crumbs_schema(items):
 
 def ld(graph):
     data = {"@context": "https://schema.org", "@graph": graph}
-    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + "</script>"
+    return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("</", "<\\/") + "</script>"
 
 # ---------- Partes ----------
+# Marca que hay JS y, si hay animaciones, oculta el hero hasta que arranquen (máx. 2,5 s)
+HEAD_JS = ("<script>document.documentElement.className+=' js';"
+           "if(!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.className+=' fx-wait';"
+           "setTimeout(function(){document.documentElement.classList.remove('fx-wait')},2500)}</script>")
 def head(title, desc, slug, schema):
     return f"""<!doctype html>
 <html lang="es-AR">
@@ -98,7 +124,8 @@ def head(title, desc, slug, schema):
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
-<link rel="stylesheet" href="/assets/site.min.css?v={ver('extra.css')}">
+<link rel="stylesheet" href="/assets/site.min.css?v={ver('site.min.css')}">
+{HEAD_JS}
 {ld(schema)}
 </head>
 <body>
@@ -134,9 +161,9 @@ def foot():
 </footer>
 <a class="wa-bar" href="{WA_DEFAULT}" rel="noopener">{WA_ICON}<span>Pedir presupuesto por WhatsApp</span></a>
 <script src="/assets/site.js?v={ver('site.js')}" defer></script>
-<script src="/assets/vendor/lenis.min.js" defer></script>
-<script src="/assets/vendor/gsap.min.js" defer></script>
-<script src="/assets/vendor/ScrollTrigger.min.js" defer></script>
+<script src="/assets/vendor/lenis.min.js?v={ver('vendor/lenis.min.js')}" defer></script>
+<script src="/assets/vendor/gsap.min.js?v={ver('vendor/gsap.min.js')}" defer></script>
+<script src="/assets/vendor/ScrollTrigger.min.js?v={ver('vendor/ScrollTrigger.min.js')}" defer></script>
 <script src="/assets/fx.js?v={ver('fx.js')}" defer></script>
 </body>
 </html>
@@ -147,18 +174,15 @@ def wall():
     def blk(slug):
         n, d = s[slug]
         return f'<a class="blk" href="{href(slug)}"><strong>{e(n)}</strong><span>{e(d)}</span></a>'
-    hm = '<span class="blk half h-m" aria-hidden="true"></span>'
-    hd = '<span class="blk half h-d" aria-hidden="true"></span>'
-    order = [blk("electricista-escobar"), blk("plomero-escobar"), hm, blk("pintor-de-casas-escobar"), hm, hd,
-             blk("albanil-escobar"), blk("colocacion-de-pisos-escobar"), hd, hm,
-             blk("impermeabilizacion-de-techos-escobar"), hm, blk("herrero-escobar"),
+    order = [blk(s) for s, _, _ in C.SERVICIOS] + [
              f'<a class="blk blk-wa" href="{WA_DEFAULT}" rel="noopener"><strong>Visita sin cargo</strong><span>Escribinos por WhatsApp</span></a>']
-    return ('<div class="wall" id="servicios">' + "".join(order) +
-            '<svg class="chalkline" viewBox="0 0 1000 20" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 12 L1000 8"/></svg></div>')
+    return '<div class="wall" id="servicios">' + "".join(order) + '</div>'
 
-def obras(h="Trabajos que hicimos"):
-    items = "".join(f'<figure class="obra"><img src="/trabajos/{f}.webp" width="{w}" height="{hh}" loading="lazy" decoding="async" alt="{e(t)}"><figcaption>{e(t)}</figcaption></figure>' for f, w, hh, t in C.TRABAJOS)
-    return f'<section class="sec" id="trabajos"><div class="wrap"><h2>{h}</h2><div class="obras">{items}</div></div></section>'
+def obras(h="Trabajos que hicimos", lista=None):
+    if not lista:
+        return ""
+    items = "".join(f'<figure class="obra"><img src="/trabajos/{f}.webp" width="{w}" height="{hh}" loading="lazy" decoding="async" alt="{e(t)}"><figcaption>{e(t)}</figcaption></figure>' for f, w, hh, t in lista)
+    return f'<section class="sec" id="trabajos"><div class="wrap"><h2>{e(h)}</h2><div class="obras obras-n{len(lista)}">{items}</div></div></section>'
 
 def trust():
     items = "".join(f"<li><strong>{e(t)}</strong><span>{e(d)}</span></li>" for t, d in C.CONFIANZA)
@@ -216,20 +240,27 @@ def crumbs_html(items):
             parts.append(f'<span aria-current="page">{e(n)}</span>')
     return '<nav class="crumbs" aria-label="Ruta">' + " / ".join(parts) + "</nav>"
 
+TEXT_LINKS = {"ver página de techos": "impermeabilizacion-de-techos-escobar",
+              "ver página de pisos": "colocacion-de-pisos-escobar"}
+
+def links(t):
+    for txt, slug in TEXT_LINKS.items():
+        t = t.replace(txt, f'<a href="{href(slug)}">{txt}</a>')
+    return t
+
 def body_sections(sections):
     out = []
     for h2, blocks in sections:
         inner = ""
         for b in blocks:
             if isinstance(b, list):
-                inner += '<ul class="ticks">' + "".join(f"<li>{e(x)}</li>" for x in b) + "</ul>"
+                inner += '<ul class="ticks">' + "".join(f"<li>{links(e(x))}</li>" for x in b) + "</ul>"
             else:
                 inner += f"<p>{e(b)}</p>"
         out.append(f"<h2>{e(h2)}</h2>{inner}")
     return "".join(out)
 
 # ---------- Páginas ----------
-import re
 def mini(doc):
     doc = re.sub(r">\s+<", "><", doc)
     return re.sub(r"\n\s*", "\n", doc)
@@ -254,7 +285,7 @@ def page_home():
   {wall()}
 </div></section>
 <section class="sec"><div class="wrap">{trust()}</div></section>
-{obras()}
+{obras(lista=C.TRABAJOS)}
 <section class="sec"><div class="wrap split">
   <div><h2>Un solo contacto para toda la casa</h2>
   <p>La mayoría de los arreglos tocan más de un oficio. Una pérdida de agua termina en un revoque y una pared pintada. Un baño nuevo lleva cañerías, cables, cerámicos y pintura. Cuando lo hacen varias personas distintas, cada una espera a la otra.</p>
@@ -301,7 +332,7 @@ def page_service(slug, P, is_zone=False):
 <section class="sec"><div class="wrap narrow prose">{body_sections(P["sections"])}
 {"" if is_zone else f'<h2>Zonas</h2><p>Trabajamos en {", ".join(C.ZONAS_ESCOBAR[:-1])} y {C.ZONAS_ESCOBAR[-1]}. También en Pilar, Tigre, Nordelta, Campana y alrededores. Ver <a href="/zonas/garin-maschwitz/">Garín e Ingeniero Maschwitz</a>.</p>'}
 </div></section>
-{obras("Algunos trabajos") if slug == "pintor-de-casas-escobar" else ""}
+{obras("Trabajos de " + P["short"].lower(), C.GALERIAS.get(slug))}
 {faq_html(P["faqs"])}
 {related(slug)}
 {contact("" if is_zone else first)}
@@ -321,11 +352,11 @@ def page_404():
 
 def extras():
     slugs = [""] + [s for s, _, _ in C.SERVICIOS] + [C.ZONA["slug"]]
-    urls = "".join(f"<url><loc>{url(s)}</loc><lastmod>{TODAY}</lastmod></url>" for s in slugs)
-    open(os.path.join(OUT, "sitemap.xml"), "w").write(
+    urls = "".join(f"<url><loc>{url(s)}</loc><lastmod>{LASTMOD}</lastmod></url>" for s in slugs)
+    open(os.path.join(OUT, "sitemap.xml"), "w", encoding="utf-8").write(
         f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')
-    open(os.path.join(OUT, "robots.txt"), "w").write(f"User-agent: *\nAllow: /\n\nSitemap: {C.BASE_URL}/sitemap.xml\n")
-    open(os.path.join(OUT, "site.webmanifest"), "w").write(json.dumps({
+    open(os.path.join(OUT, "robots.txt"), "w", encoding="utf-8").write(f"User-agent: *\nAllow: /\n\nSitemap: {C.BASE_URL}/sitemap.xml\n")
+    open(os.path.join(OUT, "site.webmanifest"), "w", encoding="utf-8").write(json.dumps({
         "name": C.NAME, "short_name": "Miqueas Block", "start_url": "/", "display": "browser",
         "background_color": "#E6E4DF", "theme_color": "#24282C",
         "icons": [{"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"},
@@ -337,18 +368,14 @@ def extras():
              "- Padre e hijo: 20 y 5 años de oficio.", "", "## Servicios"]
     lines += [f"- [{n} en Escobar]({url(s)}): {d}" for s, n, d in C.SERVICIOS]
     lines += ["", "## Zonas", "- " + ", ".join(C.ZONAS_ESCOBAR + C.ZONAS_CERCA)]
-    open(os.path.join(OUT, "llms.txt"), "w").write("\n".join(lines) + "\n")
-    open(os.path.join(OUT, "vercel.json"), "w").write(json.dumps({
-        "trailingSlash": True, "cleanUrls": False,
-        "headers": [{"source": "/assets/(.*)", "headers": [{"key": "Cache-Control", "value": "public, max-age=31536000, immutable"}]},
-                    {"source": "/(.*)", "headers": [{"key": "X-Content-Type-Options", "value": "nosniff"},
-                                                   {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}]}]}, indent=1))
+    open(os.path.join(OUT, "llms.txt"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
+
 
 def main():
     if os.path.exists(OUT):
         shutil.rmtree(OUT)
     os.makedirs(OUT)
-    shutil.copytree(os.path.join(os.path.dirname(__file__), "static"), OUT, dirs_exist_ok=True)
+    shutil.copytree(os.path.join(ROOT, "static"), OUT, dirs_exist_ok=True)
     css = open(os.path.join(OUT, "assets", "site.css"), encoding="utf-8").read() + open(os.path.join(OUT, "assets", "extra.css"), encoding="utf-8").read()
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     css = re.sub(r"\s*\n\s*", "", css)
@@ -356,9 +383,11 @@ def main():
     os.remove(os.path.join(OUT, "assets", "site.css")); os.remove(os.path.join(OUT, "assets", "extra.css"))
     img.make(OUT)
     vend = os.path.join(OUT, "assets", "vendor"); os.makedirs(vend, exist_ok=True)
-    nm = os.path.join(os.path.dirname(os.path.abspath(__file__)), "node_modules")
+    nm = os.path.join(ROOT, "node_modules")
     for src in ["gsap/dist/gsap.min.js", "gsap/dist/ScrollTrigger.min.js", "lenis/dist/lenis.min.js"]:
-        shutil.copy(os.path.join(nm, src), vend)
+        js = open(os.path.join(nm, src), encoding="utf-8").read()
+        js = re.sub(r"\n?//# sourceMappingURL=\S+\s*$", "\n", js)  # el .map no se publica
+        open(os.path.join(vend, os.path.basename(src)), "w", encoding="utf-8").write(js)
     page_home()
     for slug, P in C.PAGES.items():
         page_service(slug, P)

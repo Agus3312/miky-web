@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Contenido de la web de Miqueas Block. Editar acá y correr build.py."""
+"""Contenido de la web de Miqueas Block. Editar acá y correr run.py (o build.py)."""
 
 BASE_URL = "https://miqueas-block.vercel.app"
 NAME = "Miqueas Block"
@@ -379,10 +379,10 @@ ZONA = {
     "short": "Garín y Maschwitz",
     "title": "Electricista y Plomero en Garín y Maschwitz | Miqueas Block",
     "desc": "Arreglos del hogar en Garín e Ingeniero Maschwitz: electricidad, plomería, pintura, "
-            "albañilería, pisos y techos, también en barrios cerrados.",
+            "albañilería, pisos, techos y herrería, también en barrios cerrados.",
     "h1": "Arreglos del hogar en Garín e Ingeniero Maschwitz",
     "lead": "Garín e Ingeniero Maschwitz están cerca de Loma Verde, donde vivimos. Hacemos "
-            "electricidad, plomería, pintura, albañilería, pisos y techos en casas y en barrios cerrados "
+            "electricidad, plomería, pintura, albañilería, pisos, techos y herrería en casas y en barrios cerrados "
             "de las dos localidades.",
     "sections": [
         ("Barrios cerrados de la zona", [
